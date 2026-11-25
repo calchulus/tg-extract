@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telegram → people CSV — technical README</title>
+<meta name="description" content="Technical quick start for the Telegram people-extract tool: export settings, ingest, CSV columns, handle sources and gotchas.">
+<style>
+  body { margin: 0; padding: 1.5rem; background: #f4f6f8; color: #1c2733;
+         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; }
+  * { box-sizing: border-box; }
+  .doc { max-width: 780px; margin: 0 auto; background: #fff; border-radius: 14px;
+         padding: 28px 32px; box-shadow: 0 1px 3px rgba(16,35,61,.08); }
+  .back { margin: 0 0 18px; font-size: .92rem; }
+  a { color: #1b6fa8; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 12px; }
+  h2 { font-size: 1.22rem; margin: 1.7em 0 8px; }
+  code { background: #f0f4f8; border-radius: 6px; padding: 1px 6px;
+         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; color: #243b53; }
+  pre { background: #f0f4f8; border: 1px solid #dbe4ec; border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  blockquote { border-left: 4px solid #229ED9; background: #eef7fd; margin: 1em 0;
+               padding: 8px 14px; border-radius: 0 8px 8px 0; }
+  blockquote p { margin: 4px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; margin: 12px 0; }
+  th { text-align: left; background: #f0f4f8; color: #33475b; padding: 8px 10px; border-bottom: 2px solid #dbe4ec; }
+  td { padding: 8px 10px; border-bottom: 1px solid #e8eef3; vertical-align: top; overflow-wrap: anywhere; }
+  td code, th code { white-space: nowrap; }
+  li { margin: 4px 0; }
+  @media (max-width: 600px) {
+    body { padding: 12px; }
+    .doc { padding: 18px 16px; border-radius: 10px; }
+    h1 { font-size: 1.35rem; }
+    table { display: block; overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="doc">
+<p class="back"><a href="./">← Plain-English guide</a></p>
+<h1>Telegram → people CSV — quick start</h1>
+<p>Turn a Telegram export into one small CSV per account: <strong>every person who posted in your chats,
+with their name, @handle (when known), message count, and the group chats they posted in.</strong>
+Sorted by message count. Everything runs locally — no login, no network, no <code>npm install</code>.</p>
+<blockquote>
+<p>🌐 <strong>Non-technical reader?</strong> A plain-English, mobile-friendly version of this guide is live at
+<strong><a href="https://calchulus.github.io/tg-extract/">https://calchulus.github.io/tg-extract/</a></strong> — share that link instead of this file.</p>
+</blockquote>
+<h2>What you need</h2>
+<ul>
+<li><strong>Node.js 22.5+</strong> (uses the built-in <code>node:sqlite</code>; tested on Node 24). Check: <code>node --version</code></li>
+<li>These files in one folder: <code>mergeArchives.js</code>, <code>streamTelegramExport.js</code>, <code>exportPeopleLite.js</code></li>
+</ul>
+<h2>Step 1 — Export from Telegram Desktop</h2>
+<ol>
+<li><strong>Settings → Advanced → Export Telegram data</strong></li>
+<li>Tick the chat types you want: <strong>Private chats, Private groups, Private supergroups, Channels</strong>.
+⚠️ Whatever you leave unticked is invisible to the tool — Channels and Public groups are
+<em>unticked by default</em>, so tick them if you want them counted.</li>
+<li>Media (photos, videos, files…) can be left off — the tool only reads message text/metadata.</li>
+<li>Format: <strong>JSON</strong> (machine-readable), <em>not</em> HTML.</li>
+<li>Start the export. You get a folder containing <code>result.json</code> (large accounts: minutes to hours).</li>
+</ol>
+<blockquote>
+<p>Exports contain <strong>messages, not member lists</strong>. &quot;Groups a user is in&quot; below means <em>groups they
+posted in</em> — people who only lurk are invisible. This is a Telegram export limitation, not a bug.</p>
+</blockquote>
+<h2>Step 2 — Ingest into the local archive</h2>
+<pre><code class="language-bash">node mergeArchives.js ingest /path/to/result.json
+</code></pre>
+<ul>
+<li>Creates <code>telegram_archive.db</code> next to the scripts and auto-detects your account id.</li>
+<li><strong>Idempotent:</strong> re-ingesting the same export adds nothing. You can ingest several exports
+(several accounts, or a newer snapshot of the same account) and they merge without duplicates.</li>
+<li>Always use <strong>full exports</strong>, not date-range increments — increments miss edits and deletions.</li>
+</ul>
+<h2>Step 3 — Generate the people CSV</h2>
+<pre><code class="language-bash">node exportPeopleLite.js                 # uses the only ingested account
+node exportPeopleLite.js &lt;account_id&gt;    # pick one when several are ingested
+</code></pre>
+<p>Writes <strong><code>telegram_people_lite_&lt;account_id&gt;.csv</code></strong> with columns:</p>
+<table>
+<thead>
+<tr>
+<th>column</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>user_id</code></td>
+<td>Telegram user id (stable key)</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td>display name</td>
+</tr>
+<tr>
+<td><code>username</code></td>
+<td>@handle — see below, often empty</td>
+</tr>
+<tr>
+<td><code>messages</code></td>
+<td>their messages across all chats this account is in</td>
+</tr>
+<tr>
+<td><code>groups</code></td>
+<td><code>|</code>-separated names of the group-type chats they posted in</td>
+</tr>
+</tbody></table>
+<p>Your own row is excluded. Bots and &quot;Deleted Account&quot; rows are included — filter them if needed.
+Re-run Step 3 any time after new ingests to refresh the CSV.</p>
+<h2>What the 67-line script actually does</h2>
+<p>Safe to run: it issues <strong>only SELECT queries</strong> (the archive is never modified), makes <strong>no network
+calls and no Telegram login</strong>, and writes <strong>exactly one file</strong> — its own output CSV. Message text
+is never read; only sender ids, chat ids, names and counts. It runs in seconds.</p>
+<p><strong>Block 1 — pick the account (lines 8–13).</strong> Opens <code>telegram_archive.db</code> and lists the ingested
+accounts. Uses the id you passed, or the only account if there&#39;s just one. An unknown id stops
+with an error listing what&#39;s available — nothing is written.</p>
+<p><strong>Block 2 — one SQL query builds the whole table (lines 17–38).</strong> Three layers:</p>
+<ul>
+<li><code>chats</code> — which chats belong to this account (from the provenance tables ingest created);</li>
+<li><code>posts</code> — counts messages per person per chat. Sender ids are stored as <code>user&lt;id&gt;</code>; the prefix
+is stripped, and channel-signed posts (<code>channel…</code>) are excluded;</li>
+<li>the final <code>SELECT</code> — one row per person: display name, total messages (<code>SUM</code>), and the names of
+the group-type chats they posted in, joined with <code>|</code> (<code>GROUP_CONCAT</code>). Your own id is excluded
+in the <code>WHERE</code>; rows are sorted by message count. All counting happens inside SQLite.</li>
+</ul>
+<p><strong>Block 3 — fill in handles, best source first (lines 40–60).</strong> A lookup map where the first
+match per person wins: (1) handle→id links the exports themselves observed, most frequent first;
+(2) <code>usernames_inferred.json</code> if present; (3) the two <code>merged_people.csv</code> snapshots if present —
+a single regex pulls id + handle from each row. Missing files are skipped, not errors.</p>
+<p><strong>Block 4 — write the CSV (lines 62–67).</strong> A small escaper quotes any field containing a comma,
+quote or newline (standard CSV rules — opens cleanly in Excel/Numbers/pandas), writes the header
+plus one line per person, and prints a one-line summary. <strong>This write is the script&#39;s only side
+effect.</strong> It does no deduplication and no new inference — it only reads what ingest recorded.</p>
+<h2>Why is the username column mostly empty?</h2>
+<p><strong>Telegram exports do not include @usernames.</strong> Out of the box that column is nearly empty —
+that&#39;s normal. The script fills it, best source first, from whatever is available:</p>
+<ol>
+<li>direct handle→id links observed in the exports (rare),</li>
+<li><code>usernames_inferred.json</code> — offline name-token inference (produced by <code>inferUsernames.js</code>,
+picked up automatically if present),</li>
+<li>older <code>merged_people.csv</code> snapshots, if present.</li>
+</ol>
+<p>Near-complete handle coverage requires a <strong>live Telegram login</strong> (<code>addUsernames.js</code>, needs your
+<code>api_id</code>/<code>api_hash</code> from my.telegram.org). That&#39;s optional and separate from this flow.</p>
+<h2>Gotchas</h2>
+<ul>
+<li>The <code>ExperimentalWarning: SQLite</code> line on startup is harmless.</li>
+<li>A few real group names contain <code>|</code> themselves. The CSV is correctly quoted for
+Excel/Numbers/pandas — but don&#39;t naive-<code>split(&#39; | &#39;)</code> the groups column in code.</li>
+<li>Message counts include everything visible in the account&#39;s chats, including messages that
+arrived via another account&#39;s export of a shared group.</li>
+</ul>
+
+</div>
+</body>
+</html>
