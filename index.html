@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telegram → people spreadsheet — plain-English guide</title>
+<meta name="description" content="Turn a Telegram export into a simple people spreadsheet: names, handles, message counts and shared groups. Everything runs locally on your computer.">
+</head>
+<body>
+<style>
+  body { margin: 0; padding: 1.5rem; }
+  .tgx { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         background: #f4f6f8; color: #1c2733; margin: -1.5rem; padding: 24px 16px 48px; line-height: 1.55; }
+  .tgx * { box-sizing: border-box; }
+  .tgx-wrap { max-width: 780px; margin: 0 auto; }
+  .tgx-hero { text-align: center; padding: 28px 12px 8px; }
+  .tgx-hero h1 { font-size: 1.9rem; margin: 0 0 10px; line-height: 1.2; }
+  .tgx-hero p { font-size: 1.08rem; color: #46586a; max-width: 560px; margin: 0 auto; }
+  .tgx-badge { display: inline-block; background: #e3f2fd; color: #1b6fa8; font-weight: 600;
+               font-size: .8rem; letter-spacing: .04em; text-transform: uppercase;
+               padding: 4px 12px; border-radius: 999px; margin-bottom: 14px; }
+  .tgx-card { background: #fff; border-radius: 14px; padding: 22px 24px; margin: 18px 0;
+              box-shadow: 0 1px 3px rgba(16,35,61,.08); }
+  .tgx-card h2 { margin: 0 0 12px; font-size: 1.25rem; }
+  .tgx-muted { color: #5c6f82; font-size: .92rem; }
+  .tgx-tablewrap { overflow-x: auto; margin: 12px 0 4px; }
+  .tgx table { border-collapse: collapse; width: 100%; font-size: .9rem; min-width: 520px; }
+  .tgx th { text-align: left; background: #f0f4f8; color: #33475b; padding: 8px 10px;
+            border-bottom: 2px solid #dbe4ec; white-space: nowrap; }
+  .tgx td { padding: 8px 10px; border-bottom: 1px solid #e8eef3; vertical-align: top; overflow-wrap: anywhere; }
+  .tgx tr:nth-child(even) td { background: #fafcfe; }
+  .tgx-steps { display: grid; gap: 14px; }
+  .tgx-step { display: flex; gap: 16px; align-items: flex-start; background: #fff; border-radius: 14px;
+              padding: 20px 22px; box-shadow: 0 1px 3px rgba(16,35,61,.08); }
+  .tgx-num { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; background: #229ED9;
+             color: #fff; font-weight: 700; font-size: 1.15rem; display: flex; align-items: center;
+             justify-content: center; }
+  .tgx-step h3 { margin: 2px 0 6px; font-size: 1.08rem; }
+  .tgx-step p { margin: 0 0 6px; }
+  .tgx-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem;
+              background: #f0f4f8; border: 1px solid #dbe4ec; border-radius: 8px;
+              padding: 8px 12px; margin: 8px 0 2px; overflow-x: auto; white-space: pre; color: #243b53; }
+  .tgx-safe { background: #ecfdf5; border: 1px solid #b7e4c7; }
+  .tgx-safe ul { margin: 8px 0 0; padding-left: 0; list-style: none; }
+  .tgx-safe li { padding: 6px 0 6px 2px; }
+  .tgx-note ul { margin: 8px 0 0; padding-left: 20px; }
+  .tgx-note li { padding: 5px 0; }
+  .tgx-pill { display: inline-block; background: #f0f4f8; border-radius: 6px; padding: 1px 7px;
+              font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85em; color: #243b53;
+              overflow-wrap: anywhere; }
+  .tgx-foot { text-align: center; color: #5c6f82; font-size: .9rem; margin-top: 26px; }
+
+  @media (max-width: 600px) {
+    .tgx { padding: 20px 12px 40px; }
+    .tgx-hero { padding: 16px 4px 4px; }
+    .tgx-hero h1 { font-size: 1.45rem; }
+    .tgx-hero p { font-size: 1rem; }
+    .tgx-card, .tgx-step { padding: 18px 16px; }
+    .tgx-step { flex-direction: column; gap: 10px; }
+    .tgx-code { font-size: .78rem; }
+    /* Example table becomes stacked cards — no sideways scrolling on phones */
+    .tgx table { min-width: 0; }
+    .tgx table, .tgx tbody, .tgx tr, .tgx td { display: block; width: 100%; }
+    .tgx tr:first-child { display: none; }
+    .tgx tr { background: #fff; border: 1px solid #e3ebf2; border-radius: 10px;
+              margin: 0 0 10px; padding: 4px 12px; }
+    .tgx tr:nth-child(even) td { background: transparent; }
+    .tgx td { display: flex; gap: 10px; justify-content: space-between; align-items: baseline;
+              border-bottom: 1px solid #f0f4f8; padding: 7px 0; }
+    .tgx td:last-child { border-bottom: none; }
+    .tgx td::before { content: attr(data-label); flex: 0 0 36%; font-weight: 600; color: #5c6f82;
+                      font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; }
+  }
+</style>
+
+<div class="tgx">
+  <div class="tgx-wrap">
+
+    <div class="tgx-hero">
+      <span class="tgx-badge">Plain-English guide</span>
+      <h1>Turn your Telegram history into a people spreadsheet</h1>
+      <p>This tool reads a copy of your Telegram chats and builds a simple list of
+         <strong>everyone who has ever written a message in your chats</strong> —
+         who they are, how active they are, and which groups you share.</p>
+    </div>
+
+    <div class="tgx-card">
+      <h2>📊 What you get</h2>
+      <p>One spreadsheet file that opens in Excel, Numbers, or Google Sheets.
+         One row per person, sorted so the most active people come first:</p>
+      <div class="tgx-tablewrap">
+        <table>
+          <tr><th>Name</th><th>@handle</th><th>Messages</th><th>Groups they post in</th></tr>
+          <tr>
+            <td data-label="Name">Alex Rivera</td>
+            <td data-label="@handle">@alexr</td>
+            <td data-label="Messages">12,480</td>
+            <td data-label="Groups">Design Weekly | Founders Chat</td>
+          </tr>
+          <tr>
+            <td data-label="Name">Sam Chen</td>
+            <td data-label="@handle">—</td>
+            <td data-label="Messages">8,912</td>
+            <td data-label="Groups">Founders Chat | Hiking Club</td>
+          </tr>
+          <tr>
+            <td data-label="Name">Jordan Lee</td>
+            <td data-label="@handle">@jordanlee</td>
+            <td data-label="Messages">1,204</td>
+            <td data-label="Groups">Book Club</td>
+          </tr>
+        </table>
+      </div>
+      <p class="tgx-muted">Example rows with made-up numbers. Handy for seeing who your most active
+         contacts are, finding someone's handle, or remembering which groups you share with a person.</p>
+    </div>
+
+    <h2 style="margin:26px 0 12px; font-size:1.25rem;">How it works — three steps</h2>
+    <div class="tgx-steps">
+      <div class="tgx-step">
+        <div class="tgx-num">1</div>
+        <div>
+          <h3>Ask Telegram for a copy of your data</h3>
+          <p>In the <strong>Telegram desktop app</strong>: Settings → Advanced →
+             <strong>Export Telegram data</strong>. Choose the <strong>JSON</strong> format and
+             start the export — it produces a file called <span class="tgx-pill">result.json</span></p>
+          <p class="tgx-muted">Big accounts can take a while — that's normal. Tick the chat types
+             you want included; anything left unticked won't appear.</p>
+        </div>
+      </div>
+      <div class="tgx-step">
+        <div class="tgx-num">2</div>
+        <div>
+          <h3>Feed the copy to the tool</h3>
+          <p>Two short commands organize everything into a private database on your own computer:</p>
+          <div class="tgx-code">node mergeArchives.js ingest result.json
+node exportPeopleLite.js</div>
+          <p class="tgx-muted">No accounts, no sign-ups, no internet needed for this part.</p>
+        </div>
+      </div>
+      <div class="tgx-step">
+        <div class="tgx-num">3</div>
+        <div>
+          <h3>Open your spreadsheet</h3>
+          <p>Out comes <span class="tgx-pill">telegram_people_lite_&lt;your-id&gt;.csv</span> —
+             double-click it and it opens in Excel, Numbers, or Google Sheets. Done.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="tgx-card tgx-safe">
+      <h2>🔒 Is it safe?</h2>
+      <ul>
+        <li><strong>Everything stays on your computer.</strong> Nothing is uploaded anywhere.</li>
+        <li><strong>No internet or Telegram login is needed.</strong> The tool only reads the copy you exported.</li>
+        <li><strong>Your Telegram account is untouched.</strong> It works on the copy — never the real thing.</li>
+        <li><strong>It creates exactly one new file</strong> (the spreadsheet) and changes nothing else.</li>
+        <li><strong>It never reads your message text</strong> — only who sent messages, where, and how many.</li>
+      </ul>
+    </div>
+
+    <div class="tgx-card tgx-note">
+      <h2>💡 Good to know</h2>
+      <ul>
+        <li><strong>Only people who wrote messages appear.</strong> Silent group members
+            (“lurkers”) are invisible — Telegram's export doesn't include member lists, only messages.</li>
+        <li><strong>The @handle column starts mostly empty.</strong> Telegram's export doesn't
+            include handles; the tool fills in the ones it can work out. That's normal, not a bug.</li>
+        <li><strong>“Groups” means groups where that person has posted</strong> — not every group they belong to.</li>
+        <li><strong>Your own row is left out</strong> (you already know yourself!). Bots and
+            “Deleted Account” entries are included and easy to filter out.</li>
+      </ul>
+    </div>
+
+    <div class="tgx-card">
+      <h2>🧰 What you need</h2>
+      <ul style="margin:8px 0 0; padding-left:20px;">
+        <li><strong>Node.js</strong> — a free program that runs the tool (version 22.5 or newer).
+            Check: <span class="tgx-pill">node --version</span></li>
+        <li><strong>The tool's three script files</strong> in one folder.</li>
+        <li><strong>Your Telegram export</strong> (<span class="tgx-pill">result.json</span>) from Step 1.</li>
+      </ul>
+      <p class="tgx-muted" style="margin-top:10px;">Nothing else to install. No subscriptions, no API keys.</p>
+    </div>
+
+    <p class="tgx-foot">Want the full technical instructions? See <strong>README.md</strong> in the same folder.</p>
+
+  </div>
+</div>
+
+</body>
+</html>
