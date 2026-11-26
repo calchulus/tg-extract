@@ -41,7 +41,8 @@
 <h1>Telegram → people CSV — quick start</h1>
 <p>Turn a Telegram export into one small CSV per account: <strong>every person who posted in your chats,
 with their name, @handle (when known), message count, and the group chats they posted in.</strong>
-Sorted by message count. Everything runs locally — no login, no network, no <code>npm install</code>.</p>
+Sorted by message count. Everything runs locally — the core flow needs no login, no network,
+no <code>npm install</code>.</p>
 <blockquote>
 <p>🌐 <strong>Non-technical reader?</strong> A plain-English, mobile-friendly version of this guide is live at
 <strong><a href="https://calchulus.github.io/tg-extract/">https://calchulus.github.io/tg-extract/</a></strong> — share that link instead of this file.</p>
@@ -50,6 +51,8 @@ Sorted by message count. Everything runs locally — no login, no network, no <c
 <ul>
 <li><strong>Node.js 22.5+</strong> (uses the built-in <code>node:sqlite</code>; tested on Node 24). Check: <code>node --version</code></li>
 <li>These files in one folder: <code>mergeArchives.js</code>, <code>streamTelegramExport.js</code>, <code>exportPeopleLite.js</code></li>
+<li>Optional extras in the same folder: <code>inferUsernames.js</code> (offline handle inference),
+<code>addUsernames.js</code> + <code>exportFromJson.js</code> (live-login resolver; needs <code>npm install</code> once)</li>
 </ul>
 <h2>Step 1 — Export from Telegram Desktop</h2>
 <ol>
@@ -75,7 +78,7 @@ posted in</em> — people who only lurk are invisible. This is a Telegram export
 <li>Always use <strong>full exports</strong>, not date-range increments — increments miss edits and deletions.</li>
 </ul>
 <h2>Step 3 — Generate the people CSV</h2>
-<pre><code class="language-bash">node exportPeopleLite.js                 # uses the only ingested account
+<pre><code class="language-bash">node exportPeopleLite.js                 # only when exactly one account is ingested
 node exportPeopleLite.js &lt;account_id&gt;    # pick one when several are ingested
 </code></pre>
 <p>Writes <strong><code>telegram_people_lite_&lt;account_id&gt;.csv</code></strong> with columns:</p>
@@ -144,6 +147,22 @@ picked up automatically if present),</li>
 </ol>
 <p>Near-complete handle coverage requires a <strong>live Telegram login</strong> (<code>addUsernames.js</code>, needs your
 <code>api_id</code>/<code>api_hash</code> from my.telegram.org). That&#39;s optional and separate from this flow.</p>
+<h2>Optional extras in this repo</h2>
+<ul>
+<li><strong><code>inferUsernames.js</code></strong> — offline inference from @handles mentioned in message text. Writes
+<code>usernames_inferred.json</code> (picked up automatically by Step 3) plus
+<code>username_candidates_review.csv</code> for ambiguous cases it refuses to assert. No network.
+Add your own known <code>[user_id, username]</code> pairs to its <code>GROUND_TRUTH</code> array to measure precision.</li>
+<li><strong><code>addUsernames.js</code></strong> — live-login resolver for near-complete handle coverage. Run
+<code>npm install</code> once first. Credentials come from env vars or interactive prompts only
+(<code>TG_API_ID</code>, <code>TG_API_HASH</code>, <code>TG_PHONE</code>, <code>TG_CODE</code>, <code>TG_PASSWORD</code>); nothing is embedded.
+Without <code>TG_PROXY=socks5://host:port</code> it tries a direct connection only. Optionally pin the
+account with <code>TG_ACCOUNT_ID</code> / <code>TG_ACCOUNT_USERNAME</code>; otherwise it adopts whichever account
+logs in. Give each account its own <code>TG_PROFILE</code> so session files never collide.
+⚠️ The session file it saves grants full account access — keep it private, never commit it.</li>
+<li><strong><code>exportFromJson.js</code></strong> — legacy list exporter (people/groups TXT+CSV straight from
+<code>result.json</code>, no database). Also serves as the helper library for <code>addUsernames.js</code>.</li>
+</ul>
 <h2>Gotchas</h2>
 <ul>
 <li>The <code>ExperimentalWarning: SQLite</code> line on startup is harmless.</li>

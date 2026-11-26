@@ -1,0 +1,12 @@
+# Local data — never commit any of this
+node_modules/
+*.db
+*.db-wal
+*.db-shm
+*.csv
+usernames_inferred.json
+usernames_by_id.json
+result.json
+session-*.txt
+telegram_*.txt
+*.tmp

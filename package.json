@@ -1,0 +1,19 @@
+{
+  "name": "tg-extract",
+  "version": "1.0.0",
+  "description": "Offline Telegram-export to people-CSV tooling. Core flow needs only Node 22.5+ (node:sqlite); npm deps are for the optional live-login resolver.",
+  "main": "exportPeopleLite.js",
+  "private": true,
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "input": "^1.0.1",
+    "socks": "^2.8.10",
+    "telegram": "^2.26.22"
+  }
+}
